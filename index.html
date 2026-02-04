@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sweet Donut Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: #ffd6e8;
+    font-family: Arial, sans-serif;
+  }
+
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(255,255,255,0.85);
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  #logo {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #ff77aa;
+    color: white;
+    padding: 10px 16px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 18px;
+  }
+
+  #message {
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: rgba(255,182,213,0.95);
+    color: #7a2e4a;
+    font-size: 30px;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="hud">
+  Nivel: <span id="level">1</span><br>
+  Tiempo: <span id="time">30</span>s<br>
+  Donas: <span id="score">0</span> / <span id="goal">10</span>
+</div>
+
+<div id="logo">Sweet Donut 🍩</div>
+<div id="message"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+
+<script>
+let scene, camera, renderer;
+let donuts = [];
+let score = 0;
+let level = 1;
+let timeLeft = 30;
+let goal = 10;
+let gameOver = false;
+
+scene = new THREE.Scene();
+
+camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(0, 1.5, 5);
+
+renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const light = new THREE.PointLight(0xffffff, 1);
+light.position.set(5,5,5);
+scene.add(light);
+
+const floorGeo = new THREE.PlaneGeometry(50,50);
+const floorMat = new THREE.MeshStandardMaterial({color:0xffc1d9});
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2;
+scene.add(floor);
+
+function spawnDonut() {
+  const geo = new THREE.TorusGeometry(0.4, 0.18, 16, 32);
+  const mat = new THREE.MeshStandardMaterial({color:0xff77aa});
+  const donut = new THREE.Mesh(geo, mat);
+
+  donut.position.set(
+    (Math.random()-0.5)*6,
+    6,
+    camera.position.z - 5
+  );
+
+  scene.add(donut);
+  donuts.push(donut);
+}
+
+setInterval(() => {
+  if (!gameOver) spawnDonut();
+}, 800);
+
+const raycaster = new THREE.Raycaster();
+const touch = new THREE.Vector2();
+
+window.addEventListener("touchstart", e => {
+  touch.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+  touch.y = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(touch, camera);
+  const hits = raycaster.intersectObjects(donuts);
+
+  if (hits.length > 0) {
+    const d = hits[0].object;
+    scene.remove(d);
+    donuts = donuts.filter(x => x !== d);
+    score++;
+    document.getElementById("score").textContent = score;
+
+    if (score >= goal) nextLevel();
+  }
+});
+
+function nextLevel() {
+  level++;
+  score = 0;
+  goal += 10;
+  timeLeft = 30;
+  document.getElementById("level").textContent = level;
+  document.getElementById("goal").textContent = goal;
+}
+
+setInterval(() => {
+  if (gameOver) return;
+  timeLeft--;
+  document.getElementById("time").textContent = timeLeft;
+  if (timeLeft <= 0) endGame();
+}, 1000);
+
+function endGame() {
+  gameOver = true;
+  const msg = document.getElementById("message");
+  msg.style.display = "flex";
+  msg.innerHTML = "🍩 Juego terminado<br>Nivel alcanzado: " + level;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  camera.position.z -= 0.02;
+
+  donuts.forEach(d => {
+    d.position.y -= 0.05;
+    d.rotation.x += 0.02;
+    d.rotation.y += 0.02;
+
+    if (d.position.y < 0) {
+      scene.remove(d);
+      donuts = donuts.filter(x => x !== d);
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+
+</body>
+</html>
